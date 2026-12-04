@@ -1,0 +1,12 @@
+{
+  "label": "canretort-01",
+  "port": 13800,
+  "login_url": "http://127.0.0.1:13800/login",
+  "http_status": 200,
+  "checks": [
+    "含登录相关文案",
+    "含密码表单线索"
+  ],
+  "passed": true,
+  "checked_at": "2026-12-04T19:15:21+08:00"
+}
