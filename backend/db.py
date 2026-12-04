@@ -59,6 +59,22 @@ CREATE TABLE IF NOT EXISTS audit_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   table_name TEXT, row_id INTEGER, action TEXT, detail TEXT, actor TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS flow_switch_ledger(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lock_key TEXT NOT NULL UNIQUE,
+  batch_no TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  vent_no TEXT,
+  fingerprint TEXT NOT NULL,
+  can_id INTEGER,
+  can_status TEXT NOT NULL,
+  actor TEXT,
+  status TEXT NOT NULL DEFAULT '已切流',
+  block_code TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_flow_switch_batch ON flow_switch_ledger(batch_no);
 """
 
 

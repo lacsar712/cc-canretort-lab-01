@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import hashlib
+
 from db import connect, ensure_db, now_iso
 
 
@@ -16,6 +18,7 @@ def seed_data() -> None:
             ("BATCH-甜玉米03", "甜玉米", 600, "草稿"),
             ("BATCH-银耳04", "银耳羹", 400, "齐套"),
             ("BATCH-红烧05", "红烧肉", 500, "已出库"),
+            ("CAN-金枪-02", "金枪罐头·CR-F01", 2400, "草稿"),
         ]
         for no, sku, qty, st in batches:
             conn.execute(
@@ -61,6 +64,25 @@ def seed_data() -> None:
         conn.execute(
             "INSERT INTO hold_incubation(incu_no, batch_no, hours_48, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
             ("HB-02", "BATCH-银耳04", 24, "失败", "seed", "seed", ts, ts),
+        )
+        # 黄金链 BATCH-黄桃01 的 VT-01 为历史正式排气：补切流锁指纹，
+        # 让杀菌釜切流账册与排气台账账实一致；草稿脏账 VT-02（甜玉米03）不补锁，交联剔标出。
+        ht_can = conn.execute(
+            "SELECT id FROM can_batch WHERE batch_no=? ORDER BY id DESC LIMIT 1",
+            ("BATCH-黄桃01",),
+        ).fetchone()
+        seed_fp = hashlib.sha256(
+            ("crf01-vent-flow-lock|seed|BATCH-黄桃01|VT-01|" + ts).encode("utf-8")
+        ).hexdigest()
+        conn.execute(
+            "INSERT INTO flow_switch_ledger"
+            "(lock_key, batch_no, stage, vent_no, fingerprint, can_id, can_status,"
+            " actor, status, block_code, created_at, updated_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "vent:BATCH-黄桃01", "BATCH-黄桃01", "排气封口", "VT-01", seed_fp,
+                ht_can["id"] if ht_can else None, "齐套", "seed", "已切流", None, ts, ts,
+            ),
         )
         conn.commit()
 

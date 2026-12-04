@@ -24,7 +24,7 @@
       <form id="action-form" class="grid-form" data-write-only>
         <label>排气号<input name="vent_no" type="text" required /></label>
         <label>装罐批号<input name="batch_no" type="text" required /></label>
-        <label>封口压力bar<input name="seal_bar" type="number" required /></label>
+        <label>封口压力bar<input name="seal_bar" type="number" step="any" required /></label>
         <label>状态<input name="status" type="text" required /></label>
         <label>备注<input name="note" type="text" /></label>
         <button type="submit" data-write-only>提交写入</button>
@@ -38,11 +38,15 @@
     <section class="card">
       <h2>杀菌釜联读</h2>
       <div class="row">
-        <label>装罐批号<input id="cross-batch" placeholder="例如 PILE-勐海03" /></label>
+        <label>装罐批号<input id="cross-batch" placeholder="例如 CAN-金枪-02" /></label>
         <button type="button" id="btn-cross">联读</button>
       </div>
       <pre id="cross-out" class="mono"></pre>
       <div id="readiness-box" class="muted" style="margin-top:10px"></div>
+      <div class="gate-panel">
+        <h3 class="gate-sub">排气工位四检 · 三色闸（装罐徽章 / 排气芯片 / 批次视镜灯）</h3>
+        <div id="gate-triad"></div>
+      </div>
     </section>
     <section class="card">
       <h2>阻断队列（只读）</h2>

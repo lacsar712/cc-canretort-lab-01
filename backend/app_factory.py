@@ -13,6 +13,7 @@ from db import ensure_db
 from seed import seed_data
 from session_util import COOKIE, current_user, require_login, require_write
 from services import batch_gate
+from services.batch_gate import BatchGateError
 from services.policy import policy_bundle
 
 FRONTEND = Path(os.environ.get("CANRETORT_FRONTEND") or str(Path(__file__).resolve().parents[1] / "frontend"))
@@ -125,6 +126,31 @@ async def api_board(request: web.Request) -> web.Response:
     return json_response(batch_gate.board())
 
 
+async def api_can_kit_badge(request: web.Request) -> web.Response:
+    """装罐详情草稿徽章（can_svc 色）：GET /api/cans/kit-badge?batch_no=。"""
+    require_login(request)
+    batch_no = request.rel_url.query.get("batch_no") or ""
+    from services import can_svc
+
+    return json_response(can_svc.kit_badge(batch_no))
+
+
+async def api_vent_chip(request: web.Request) -> web.Response:
+    """排气芯片 + 视镜灯（vent_svc 色）：GET /api/vents/vent-chip?batch_no=。"""
+    require_login(request)
+    batch_no = request.rel_url.query.get("batch_no") or ""
+    from services import vent_svc
+
+    return json_response(vent_svc.vent_chip(batch_no))
+
+
+async def api_gate_vent_light(request: web.Request) -> web.Response:
+    """批次闸视镜灯（batch_gate 色）：GET /api/gate/vent-light?batch_no=。"""
+    require_login(request)
+    batch_no = request.rel_url.query.get("batch_no") or ""
+    return json_response(batch_gate.vent_light(batch_no))
+
+
 def api_list_factory(slug: str):
     async def _h(request: web.Request):
         require_login(request)
@@ -159,6 +185,8 @@ def api_create_factory(slug: str):
         body = await read_json(request)
         try:
             item = svc.create_item(body, u["username"])
+        except BatchGateError as e:
+            return json_response({"error": e.reason, "code": e.code}, status=e.http_status)
         except ValueError as e:
             raise web.HTTPBadRequest(text=json.dumps({"error": str(e)}, ensure_ascii=False))
         return json_response({"item": item})
@@ -217,6 +245,9 @@ def create_app() -> web.Application:
     app.router.add_get("/api/gate/snapshot", api_snapshot)
     app.router.add_get("/api/gate/triage", api_triage)
     app.router.add_get("/api/gate/board", api_board)
+    app.router.add_get("/api/gate/vent-light", api_gate_vent_light)
+    app.router.add_get("/api/cans/kit-badge", api_can_kit_badge)
+    app.router.add_get("/api/vents/vent-chip", api_vent_chip)
     app.router.add_get("/static/{path:.*}", static_handler)
     for slug in API_MAP:
         app.router.add_get(f"/api/{slug}", api_list_factory(slug))

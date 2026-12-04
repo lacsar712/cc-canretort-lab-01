@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import batch_gate
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -17,6 +18,76 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     with connect() as conn:
         r = conn.execute("SELECT * FROM can_batch WHERE id=?", (item_id,)).fetchone()
     return dict(r) if r else None
+
+
+def get_by_batch(batch_no: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        r = conn.execute(
+            "SELECT * FROM can_batch WHERE batch_no=? ORDER BY id DESC LIMIT 1", (batch_no,)
+        ).fetchone()
+    return dict(r) if r else None
+
+
+def kit_badge(batch_no: str) -> dict[str, Any]:
+    """装罐详情徽章投影（can_svc 这一色）。
+
+    草稿章只忠实读 can_batch.status：排气闸拦截绝不回刷本表，
+    所以 CAN-金枪-02 被拒后徽章仍是 draft 色调，不会被下游误刷成齐套绿。
+    """
+    item = get_by_batch(batch_no)
+    if not item:
+        return {
+            "batch_no": batch_no,
+            "found": False,
+            "can_id": None,
+            "status": None,
+            "badge": "缺批",
+            "tone": "unknown",
+            "badge_class": "badge-unknown",
+            "kit_complete": False,
+            "vent_open_allowed": False,
+            "block_code": batch_gate.CAN_NOT_FOUND,
+            "reason": f"装罐批 {batch_no} 不存在，无从齐套",
+            "updated_at": None,
+        }
+    status = str(item.get("status") or "")
+    if status == batch_gate.KIT_STATUS:
+        return {
+            "batch_no": batch_no,
+            "found": True,
+            "can_id": item.get("id"),
+            "status": status,
+            "badge": status,
+            "tone": "ok",
+            "badge_class": "badge-kit",
+            "kit_complete": True,
+            "vent_open_allowed": True,
+            "block_code": None,
+            "reason": "装罐主从齐套，可切流开排气封口",
+            "updated_at": item.get("updated_at"),
+        }
+    if status == batch_gate.DRAFT_STATUS:
+        code = batch_gate.CAN_DRAFT
+        reason = "装罐仍停在草稿态、主从未齐套，禁开排气封口（草稿章不变色）"
+        tone, cls = "draft", "badge-draft"
+    else:
+        code = batch_gate.CAN_NOT_KIT
+        reason = f"装罐状态「{status}」非齐套，禁开排气封口"
+        tone, cls = "closed", "badge-neutral"
+    return {
+        "batch_no": batch_no,
+        "found": True,
+        "can_id": item.get("id"),
+        "status": status,
+        "badge": status,
+        "tone": tone,
+        "badge_class": cls,
+        "kit_complete": False,
+        "vent_open_allowed": False,
+        "block_code": code,
+        "reason": reason,
+        "updated_at": item.get("updated_at"),
+    }
 
 
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import batch_gate
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -41,18 +42,70 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     cols = ['vent_no', 'batch_no', 'seal_bar', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
+
+    fingerprint = ""
     with connect() as conn:
+        # 批次闸第一关：联读装罐主表，未齐套（草稿/缺批/其它态）硬拦，绝不插排气行。
+        can = conn.execute(
+            "SELECT * FROM can_batch WHERE batch_no=? ORDER BY id DESC LIMIT 1",
+            (data["batch_no"],),
+        ).fetchone()
+        decision = batch_gate.decision_for_can(dict(can) if can else None)
+        if not decision["allowed"]:
+            raise batch_gate.BatchGateError(
+                decision["code"], decision["reason"], decision.get("http_status", 422)
+            )
+        # 批次闸第二关：同批同段切流锁指纹入杀菌釜切流账册（唯一键），
+        # 与排气行同事务；两席同窗争同一批时只有一路拿到锁，败路落 CR_VENT_RACE_LOCK。
+        fingerprint = batch_gate.acquire_vent_lock(
+            conn,
+            batch_no=data["batch_no"],
+            can=dict(can),
+            vent_no=data["vent_no"],
+            seal_bar=float(data["seal_bar"]),
+            actor=str(data.get("actor") or actor or "system"),
+        )
         cur = conn.execute(
             "INSERT INTO vent_seal (" + ", ".join(cols) + ") VALUES (" + ph + ")",
             values,
         )
         conn.commit()
         item_id = int(cur.lastrowid)
-    audit("vent_seal", item_id, "create", "排气封口写入", actor)
+    audit("vent_seal", item_id, "create", "排气封口写入（齐套过闸+切流锁已落账册）", actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
+    item["gate_code"] = batch_gate.VENT_OK
+    item["lock_fingerprint"] = fingerprint
     return item
+
+
+def vent_chip(batch_no: str) -> dict[str, Any]:
+    """排气芯片投影（vent_svc 这一色）：视镜灯结论 + 本行排气档 + 拦阻码。
+
+    芯片的灯色只认 batch_gate 的齐套/锁判定，绝不因 vent_seal 里存在旧行
+    （例如种子脏账 VT-02 挂草稿批）就把草稿刷成可排气绿。
+    """
+    light = batch_gate.vent_light(batch_no)
+    with connect() as conn:
+        vent = conn.execute(
+            "SELECT * FROM vent_seal WHERE batch_no=? ORDER BY id DESC LIMIT 1", (batch_no,)
+        ).fetchone()
+    vent_d = dict(vent) if vent else None
+    return {
+        "chip": "vent-seal-chip",
+        "batch_no": batch_no,
+        "lamp": light["lamp"],
+        "light_text": light["light_text"],
+        "allowed": light["allowed"],
+        "code": light["code"],
+        "reason": light["reason"],
+        "block_code": light["code"] if light["lamp"] == "red" else None,
+        "can_status": light.get("can_status"),
+        "vent_no": vent_d["vent_no"] if vent_d else None,
+        "vent_status": vent_d["status"] if vent_d else None,
+        "fingerprint": light.get("fingerprint"),
+    }
 
 
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:

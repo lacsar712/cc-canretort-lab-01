@@ -98,6 +98,29 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
 .readiness-card.blocked { border-color: #d9a8a8; background: #fff6f4; }
 .hint-list { margin: 0; padding-left: 1.1rem; }
 .hint-list li { margin: 4px 0; }
+/* CR-F01 三色闸：草稿徽章 / 排气芯片 / 视镜灯 */
+.gate-sub { margin: 10px 0 4px; font-size: 0.95rem; color: var(--ink); }
+.gate-panel { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.badge-draft { background: #f3d7cf; color: var(--danger); border-color: #d9a8a8; }
+.badge-kit { background: #d0e8de; color: var(--ok); border-color: #9ccbb6; }
+.badge-warn { background: #f6e3c2; color: #8a5a12; border-color: #e0c28a; }
+.badge-neutral, .badge-unknown { background: #dde3e7; color: var(--muted); border-color: var(--line); }
+.badge-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; }
+.code-chip { font-family: ui-monospace, Consolas, monospace; font-size: 0.76rem; background: #2a3138; color: #ffd9d2; padding: 2px 8px; border-radius: 6px; letter-spacing: .2px; }
+.code-chip.ok { background: var(--ok); color: #e6f5ee; }
+.lamp { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 0.95rem; }
+.lamp-dot { width: 15px; height: 15px; border-radius: 50%; flex: none; }
+.lamp-green { color: var(--ok); }
+.lamp-green .lamp-dot { background: #2d6a4f; box-shadow: 0 0 10px rgba(76,175,130,.9), 0 0 3px #2d6a4f; animation: lamp-pulse 2.4s ease-in-out infinite; }
+.lamp-red { color: var(--danger); }
+.lamp-red .lamp-dot { background: #a33b2b; box-shadow: 0 0 10px rgba(224,138,122,.9), 0 0 3px #a33b2b; }
+@keyframes lamp-pulse { 0%,100% { box-shadow: 0 0 8px rgba(76,175,130,.7); } 50% { box-shadow: 0 0 14px rgba(76,175,130,1); } }
+.triad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 10px; }
+.triad-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.triad-card h4 { margin: 0 0 6px; font-size: 0.8rem; color: var(--muted); font-weight: 700; }
+.triad-card.is-red { border-color: #d9a8a8; background: #fff6f4; }
+.triad-card.is-green { border-color: #9ccbb6; background: #f2faf6; }
 @media (max-width: 860px) {
   body.app-shell.drawer-right { flex-direction: column-reverse; }
   .drawer { width: 100%; min-height: auto; position: static; border-left: 0; border-top: 4px solid var(--steam); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
